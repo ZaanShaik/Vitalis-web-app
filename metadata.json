@@ -1,0 +1,6 @@
+{
+  "name": "Vitalis",
+  "description": "Offline-first Personal Health Manager with AI medical report analysis, vitals and BMI trends, medication tracking, and a grounded health assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

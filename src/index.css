@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito.ttf") format("truetype-variations"),
+       url("/fonts/nunito.ttf") format("truetype");
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --vitalis-charcoal: #171E19;
+    --vitalis-charcoal-elevated: #212B24;
+    --vitalis-charcoal-muted: #2E3A32;
+    --vitalis-gray-green: #B7C6C2;
+    --vitalis-gray-green-container: #E6ECEA;
+    --vitalis-muted-sage: #56645C;
+    --vitalis-red: #CA0013;
+    --vitalis-red-dark: #A3000F;
+    --vitalis-red-container: #FCE6E8;
+    --vitalis-off-white: #EEEBE3;
+    --vitalis-off-white-subtle: #E6E2D8;
+    --vitalis-pure-white: #FFFFFF;
+    --vitalis-status-ok: #266F4B;
+    --vitalis-status-ok-dark: #174B31;
+    --vitalis-status-ok-bg: #E4EFE9;
+    --vitalis-status-watch: #B46A00;
+    --vitalis-status-watch-text: #754400;
+    --vitalis-status-watch-bg: #F8EEDB;
+  }
+
+  html, body {
+    font-family: "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    color: #171E19;
+    background-color: #EEEBE3;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+.vitalis-ambient-backdrop {
+  background-color: #EEEBE3;
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.65) 0%, transparent 55%),
+    radial-gradient(circle at 90% 35%, rgba(183, 198, 194, 0.22) 0%, transparent 50%),
+    radial-gradient(circle at 25% 85%, rgba(202, 0, 19, 0.045) 0%, transparent 45%);
+  background-attachment: fixed;
+}
+
+.vitalis-card {
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(183, 198, 194, 0.28);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+.vitalis-nested-card {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(183, 198, 194, 0.28);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.06);
+}
+
+.vitalis-charcoal-card {
+  background-color: #171E19;
+  border: 1px solid rgba(183, 198, 194, 0.25);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.16);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

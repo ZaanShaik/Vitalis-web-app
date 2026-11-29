@@ -1,0 +1,338 @@
+import { jsPDF } from "jspdf";
+import type {
+  HealthReminder,
+  LabBiomarker,
+  MedicalReport,
+  Medication,
+  PlannerDayItem,
+  UserProfile,
+  VitalMeasurement,
+  WellnessPlan,
+} from "../types/vitalis";
+import { ClinicalEvaluator } from "./clinicalEvaluator";
+
+function stripMarkdownArtifacts(text: string): string {
+  return text
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/^\s*[-*_]{3,}\s*$/gm, "")
+    .replace(/^\s*\*\s+/gm, "• ")
+    .replace(/\*\*/g, "")
+    .replace(/__/g, "")
+    .replace(/(?<!\*)\*(?!\*)/g, "")
+    .trim();
+}
+
+function downloadBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function shareOrDownloadBlob(blob: Blob, fileName: string, title: string): Promise<"shared" | "downloaded"> {
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      const file = new File([blob], fileName, { type: blob.type });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await navigator.share({ title, files: [file] });
+        return "shared";
+      }
+    } catch {
+      // Fall back to download if share is cancelled or unsupported in iframe
+    }
+  }
+  downloadBlob(blob, fileName);
+  return "downloaded";
+}
+
+function buildStructuredPdfBlob(params: {
+  headerTitle: string;
+  subtitle: string;
+  sections: Array<{ heading: string; items: string[] }>;
+  footerDisclaimer: string;
+}): Blob {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 42;
+  const contentWidth = pageWidth - margin * 2;
+  const bottomLimit = pageHeight - 54;
+
+  let pageNum = 1;
+
+  const drawFooter = () => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(86, 100, 92);
+    const footerLines = doc.splitTextToSize(`${params.footerDisclaimer}   |   Page ${pageNum}`, contentWidth);
+    doc.text(footerLines, margin, pageHeight - 32);
+  };
+
+  // Header banner (Charcoal #171E19 with VibrantRed accent bar)
+  doc.setFillColor(23, 30, 25);
+  doc.rect(0, 0, pageWidth, 78, "F");
+  doc.setFillColor(202, 0, 19);
+  doc.rect(0, 74, pageWidth, 4, "F");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(255, 255, 255);
+  doc.text(stripMarkdownArtifacts(params.headerTitle), margin, 36);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10.5);
+  doc.setTextColor(183, 198, 194);
+  doc.text(stripMarkdownArtifacts(params.subtitle), margin, 56);
+
+  let y = 104;
+
+  const startNewPage = () => {
+    drawFooter();
+    doc.addPage();
+    pageNum += 1;
+    y = margin;
+  };
+
+  for (const section of params.sections) {
+    const cleanHeading = stripMarkdownArtifacts(section.heading);
+    const headingLines = doc.splitTextToSize(cleanHeading, contentWidth);
+    const headingHeight = headingLines.length * 15;
+
+    if (y + headingHeight + 28 > bottomLimit) {
+      startNewPage();
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(202, 0, 19);
+    doc.text(headingLines, margin, y);
+    y += headingHeight + 4;
+
+    doc.setDrawColor(183, 198, 194);
+    doc.setLineWidth(0.75);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 14;
+
+    for (const rawItem of section.items) {
+      const cleanItem = stripMarkdownArtifacts(rawItem);
+      if (!cleanItem) continue;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(23, 30, 25);
+      const itemLines = doc.splitTextToSize(cleanItem, contentWidth);
+      const itemHeight = itemLines.length * 13.5;
+
+      if (y + itemHeight > bottomLimit) {
+        startNewPage();
+      }
+      doc.text(itemLines, margin, y);
+      y += itemHeight + 6;
+    }
+    y += 10;
+  }
+
+  drawFooter();
+  return doc.output("blob");
+}
+
+export const PdfExporter = {
+  stripMarkdownArtifacts,
+
+  exportPlainTextPdf(params: {
+    fileName: string;
+    headerTitle: string;
+    subtitle: string;
+    bodyText: string;
+    share?: boolean;
+  }): Promise<"shared" | "downloaded"> {
+    const chunks = params.bodyText.split(/\n(?=\d+\. )/);
+    const sections = chunks.map((chunk, idx) => {
+      const lines = chunk.trim().split(/\r?\n/);
+      if (idx === 0 && !/^\d+\./.test(lines[0] ?? "")) {
+        return {
+          heading: "Overview",
+          items: lines.filter((l) => l.trim().length > 0),
+        };
+      }
+      return {
+        heading: lines[0]?.trim() || "Details",
+        items: lines.slice(1).filter((l) => l.trim().length > 0),
+      };
+    });
+
+    const blob = buildStructuredPdfBlob({
+      headerTitle: params.headerTitle,
+      subtitle: params.subtitle,
+      sections,
+      footerDisclaimer:
+        "Educational health record summary generated by Vitalis. Does not diagnose conditions or replace qualified medical care.",
+    });
+    if (params.share) {
+      return shareOrDownloadBlob(blob, params.fileName, params.headerTitle);
+    }
+    downloadBlob(blob, params.fileName);
+    return Promise.resolve("downloaded");
+  },
+
+  exportWordCompatibleDoc(fileName: string, title: string, bodyText: string): void {
+    const escapeRtf = (input: string): string => {
+      let out = "";
+      for (const ch of input) {
+        if (ch === "\\") out += "\\\\";
+        else if (ch === "{") out += "\\{";
+        else if (ch === "}") out += "\\}";
+        else if (ch === "\n") out += "\\par\n";
+        else {
+          const code = ch.charCodeAt(0);
+          out += code > 127 ? `\\u${code}?` : ch;
+        }
+      }
+      return out;
+    };
+
+    const cleanTitle = escapeRtf(stripMarkdownArtifacts(title));
+    const cleanBody = escapeRtf(stripMarkdownArtifacts(bodyText));
+    const rtf = [
+      "{\\rtf1\\ansi\\deff0",
+      "{\\fonttbl{\\f0\\fswiss Helvetica;}}",
+      "{\\colortbl;\\red202\\green0\\blue19;\\red23\\green30\\blue25;}",
+      `\\fs32\\b\\cf1 ${cleanTitle}\\b0\\par\\par`,
+      `\\fs22\\cf2 ${cleanBody}\\par`,
+      "}",
+    ].join("\n");
+
+    const blob = new Blob([rtf], { type: "application/msword" });
+    downloadBlob(blob, fileName);
+  },
+
+  exportHealthRecordsPdf(params: {
+    profile: UserProfile | null;
+    vitals: VitalMeasurement[];
+    reports: MedicalReport[];
+    biomarkers: LabBiomarker[];
+    medications: Medication[];
+    reminders: HealthReminder[];
+    share?: boolean;
+  }): Promise<"shared" | "downloaded"> {
+    const { profile, vitals, reports, biomarkers, medications, reminders } = params;
+    const sections: Array<{ heading: string; items: string[] }> = [];
+
+    const profileLines = !profile
+      ? ["Profile not completed yet."]
+      : [
+          `Name: ${profile.displayName || "Not specified"}`,
+          `Age / DOB: ${profile.ageYears ?? "Not specified"} yrs · DOB ${profile.dateOfBirth || "Not specified"}`,
+          `Sex / Region: ${profile.sexAtBirth || "Not specified"} · ${profile.countryRegion || "Not specified"}`,
+          `Height: ${profile.heightCm ? `${profile.heightCm} cm` : "Not specified"}`,
+          `Conditions: ${profile.existingConditions || "None recorded"}`,
+          `Allergies: ${profile.allergiesAndIntolerances || "None recorded"}`,
+          `Injuries / Limitations: ${profile.injuriesAndLimitations || "None recorded"}`,
+          `Work Schedule: ${profile.workSchedule || "Not specified"}`,
+          `Sleep & Lifestyle: ${profile.sleepAndLifestyle || "Not specified"}`,
+          `Diet & Goals: ${profile.dietaryPreference || "Not specified"} · ${profile.fitnessGoals || "Not specified"}`,
+        ];
+    sections.push({ heading: "1. Personal Health Profile", items: profileLines });
+
+    const vitalLines =
+      vitals.length === 0
+        ? ["No vitals or weight measurements recorded."]
+        : vitals.slice(0, 30).map((v) => {
+            const parts: string[] = [];
+            if (v.systolicBp !== null && v.diastolicBp !== null) parts.push(`BP ${v.systolicBp}/${v.diastolicBp} mmHg`);
+            if (v.glucoseMmol !== null) {
+              parts.push(`Glucose ${v.glucoseMmol} mmol/L (${ClinicalEvaluator.formatGlucoseContext(v.glucoseContext)})`);
+            }
+            if (v.weightKg !== null) parts.push(`Weight ${v.weightKg} kg`);
+            return `${ClinicalEvaluator.formatReadableDate(v.dateIso)} ${v.timeText}: ${parts.join(" | ")}${v.note ? ` — ${v.note}` : ""}`;
+          });
+    sections.push({ heading: `2. Vitals & Weight History (${vitals.length})`, items: vitalLines });
+
+    const reportLines =
+      reports.length === 0
+        ? ["No verified medical reports on record."]
+        : reports.map((r) => {
+            const bms = biomarkers.filter((b) => b.reportId === r.id);
+            const bmSummary = bms
+              .map((b) => `${b.testName}: ${b.valueText} ${b.unit} (${b.labFlag}, ref ${b.referenceRangeText})`)
+              .join("; ");
+            return `${ClinicalEvaluator.formatReadableDate(r.reportDateIso)} — ${r.title} (${r.labSource})\n${bmSummary ? `   Tests: ${bmSummary}` : "   No biomarkers extracted"}`;
+          });
+    sections.push({ heading: `3. Verified Medical Reports (${reports.length})`, items: reportLines });
+
+    const medLines =
+      medications.length === 0
+        ? ["No medications recorded."]
+        : medications.map((m) => {
+            const status = m.isActive ? "Active" : "Paused";
+            return `[${status}] ${m.name} (${m.dosage}) — ${m.frequency}, ${m.timingLabel}${m.purpose ? ` · Purpose: ${m.purpose}` : ""}${m.prescriber ? ` · Prescriber: ${m.prescriber}` : ""}`;
+          });
+    sections.push({ heading: `4. Medications (${medications.length})`, items: medLines });
+
+    const remLines =
+      reminders.length === 0
+        ? ["No checkup reminders or goals recorded."]
+        : reminders.map((r) => {
+            const state = r.isCompleted ? "Completed" : "Upcoming";
+            return `[${state} · ${r.category}] ${r.title} (${ClinicalEvaluator.formatReadableDate(r.dueDateIso)} ${r.timeText})`;
+          });
+    sections.push({ heading: `5. Health Goals & Reminders (${reminders.length})`, items: remLines });
+
+    const demoBadge = profile?.isDemoProfile ? " · SAMPLE DEMONSTRATION DATA" : "";
+    const fileName = `vitalis-health-records-${ClinicalEvaluator.todayIso()}.pdf`;
+    const blob = buildStructuredPdfBlob({
+      headerTitle: "Vitalis Personal Health Records",
+      subtitle: `Exported ${ClinicalEvaluator.formatReadableDate(ClinicalEvaluator.todayIso())}${demoBadge}`,
+      sections,
+      footerDisclaimer:
+        "Educational personal health summary only. Vitalis does not diagnose conditions or prescribe treatments.",
+    });
+
+    if (params.share) {
+      return shareOrDownloadBlob(blob, fileName, "Vitalis Health Records");
+    }
+    downloadBlob(blob, fileName);
+    return Promise.resolve("downloaded");
+  },
+
+  exportWellnessPlanPdf(plan: WellnessPlan, days: PlannerDayItem[], share?: boolean): Promise<"shared" | "downloaded"> {
+    const sections: Array<{ heading: string; items: string[] }> = [
+      {
+        heading: "Overview & Safety",
+        items: [
+          plan.overview,
+          plan.safetyGuidance ? `Safety: ${plan.safetyGuidance}` : "",
+          plan.extraTip ? `Tip: ${plan.extraTip}` : "",
+        ].filter(Boolean),
+      },
+      ...days.map((day) => ({
+        heading: day.title ? `${day.dayLabel} — ${day.title}` : day.dayLabel,
+        items: [...day.details.map((d) => `• ${d}`), ...(day.note ? [day.note] : [])],
+      })),
+    ];
+
+    const prefix = plan.planType === "WORKOUT" ? "vitalis-workout-plan" : "vitalis-diet-plan";
+    const fileName = `${prefix}-${ClinicalEvaluator.todayIso()}.pdf`;
+    const blob = buildStructuredPdfBlob({
+      headerTitle: stripMarkdownArtifacts(plan.title),
+      subtitle: `${plan.preferencesSummary} · Generated ${ClinicalEvaluator.formatReadableDate(ClinicalEvaluator.todayIso())}`,
+      sections,
+      footerDisclaimer:
+        "Educational wellness guidance only; consult a qualified clinician before major diet or exercise changes.",
+    });
+
+    if (share) {
+      return shareOrDownloadBlob(blob, fileName, plan.title);
+    }
+    downloadBlob(blob, fileName);
+    return Promise.resolve("downloaded");
+  },
+
+  exportJsonBackup(jsonString: string): void {
+    const blob = new Blob([jsonString], { type: "application/json" });
+    downloadBlob(blob, `vitalis-health-backup-${ClinicalEvaluator.todayIso()}.json`);
+  },
+};
