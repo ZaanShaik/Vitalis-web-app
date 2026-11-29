@@ -5,6 +5,8 @@ import type {
   LabBiomarker,
   LabFlag,
   Medication,
+  NearbyCarePlace,
+  NearbyCareSearchResult,
   PendingReportFile,
   PlannerDayItem,
   ReportExtractionDraft,
@@ -340,5 +342,49 @@ export const VitalisAiClient = {
     } catch {
       return [];
     }
+  },
+
+  async searchNearbyCare(params: {
+    facilityType: string;
+    query: string;
+    locationText: string;
+    lat: number | null;
+    lng: number | null;
+    regionHint?: string;
+  }): Promise<NearbyCareSearchResult> {
+    const res = await fetch("/api/ai/nearby-care", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to search nearby medical facilities.");
+    }
+
+    const rawPlaces = Array.isArray(data.places) ? data.places : [];
+    const places: NearbyCarePlace[] = rawPlaces.map((p: Record<string, unknown>) => ({
+      placeId: String(p.placeId || ""),
+      title: MarkdownSanitizer.sanitizeToReadableText(String(p.title || "Medical Facility")),
+      uri: String(p.uri || ""),
+      text: MarkdownSanitizer.sanitizeToReadableText(String(p.text || "")),
+      reviewSnippets: Array.isArray(p.reviewSnippets)
+        ? (p.reviewSnippets as Array<Record<string, unknown>>).map((r) => ({
+            title: r.title ? MarkdownSanitizer.sanitizeToReadableText(String(r.title)) : undefined,
+            googleMapsUri: r.googleMapsUri ? String(r.googleMapsUri) : undefined,
+            relativePublishTimeDescription: r.relativePublishTimeDescription
+              ? String(r.relativePublishTimeDescription)
+              : undefined,
+            authorName: r.authorName ? String(r.authorName) : undefined,
+          }))
+        : [],
+    }));
+
+    return {
+      summaryText: MarkdownSanitizer.sanitizeToReadableText(String(data.summaryText || "")),
+      places,
+      searchScopeLabel: String(data.searchScopeLabel || ""),
+    };
   },
 };

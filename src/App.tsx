@@ -5,6 +5,7 @@ import {
   Dumbbell,
   FileText,
   Home,
+  MapPin,
   Pill,
   Stethoscope,
   UserCircle,
@@ -14,6 +15,7 @@ import {
 import { GeminiConnectionBadge } from "./components/VitalisUi";
 import { AssistantScreen } from "./screens/AssistantScreen";
 import { ConsultationBriefScreen, ProfileAndDataScreen } from "./screens/BriefAndProfileScreens";
+import { CareLocatorScreen } from "./screens/CareLocatorScreen";
 import { DashboardScreen } from "./screens/DashboardScreen";
 import { MedicationsScreen } from "./screens/MedicationsScreen";
 import { OnboardingScreen } from "./screens/OnboardingScreen";
@@ -34,6 +36,7 @@ const PRIMARY_NAV: Array<{ route: TopRoute; label: string; icon: React.ReactNode
 ];
 
 const SECONDARY_NAV: Array<{ route: SecondaryRoute; label: string; icon: React.ReactNode }> = [
+  { route: "care_locator", label: "Nearby Care", icon: <MapPin className="h-4 w-4" /> },
   { route: "workout_planner", label: "Workout Planner", icon: <Dumbbell className="h-4 w-4" /> },
   { route: "diet_planner", label: "Diet Planner", icon: <Utensils className="h-4 w-4" /> },
   { route: "consultation_brief", label: "Doctor Brief", icon: <Stethoscope className="h-4 w-4" /> },
@@ -46,6 +49,7 @@ const ROUTE_TITLES: Record<AppRoute, string> = {
   reports: "Medical Reports",
   medications: "Medications & Reminders",
   assistant: "AI Health Chatbot",
+  care_locator: "Find Nearby Care",
   workout_planner: "AI Workout Planner",
   diet_planner: "AI Diet Planner",
   consultation_brief: "Doctor Consultation Brief",
@@ -125,6 +129,8 @@ const VitalisShell: React.FC = () => {
         return <MedicationsScreen />;
       case "assistant":
         return <AssistantScreen />;
+      case "care_locator":
+        return <CareLocatorScreen />;
       case "workout_planner":
         return <WorkoutPlannerScreen />;
       case "diet_planner":
@@ -243,6 +249,21 @@ const VitalisShell: React.FC = () => {
               <div className="hidden sm:block">
                 <GeminiConnectionBadge isOnline={isOnline} compact />
               </div>
+              <button
+                type="button"
+                onClick={() => setRoute("care_locator")}
+                title="Find Nearby Care"
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  route === "care_locator"
+                    ? "border-[#171E19] bg-[#171E19] text-white"
+                    : "border-[#B7C6C2] bg-white text-[#171E19] hover:bg-[#E6ECEA]"
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-[#CA0013]" />
+                  <span className="hidden sm:inline">Care Map</span>
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => setRoute("consultation_brief")}

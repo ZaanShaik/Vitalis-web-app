@@ -13,6 +13,7 @@ import {
   VitalisPrimaryButton,
   VitalisSecondaryButton,
 } from "../components/VitalisUi";
+import { LiveVoiceAgentPanel } from "../components/LiveVoiceAgentPanel";
 import { CHATBOT_MODEL_META, CHATBOT_ROLE_META } from "../services/aiClient";
 import { useVitalis } from "../store/VitalisContext";
 import type { ChatbotModelMode, ChatbotRole } from "../types/vitalis";
@@ -53,6 +54,7 @@ export const AssistantScreen: React.FC = () => {
     dismissAssistantEmergency,
     dismissAssistantError,
     sendAssistantQuestion,
+    appendVoiceTranscriptPair,
     clearChatHistory,
   } = useVitalis();
 
@@ -153,6 +155,16 @@ export const AssistantScreen: React.FC = () => {
           onDismiss={dismissAssistantEmergency}
         />
       ) : null}
+
+      <LiveVoiceAgentPanel
+        isOnline={isOnline}
+        selectedRole={selectedRole}
+        profile={profile}
+        vitals={vitals}
+        biomarkers={biomarkers}
+        medications={medications}
+        onTurnCommitted={appendVoiceTranscriptPair}
+      />
 
       {/* Conversation Area */}
       <SophisticatedCard className="space-y-4">

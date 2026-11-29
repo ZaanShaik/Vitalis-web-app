@@ -192,8 +192,9 @@ export const GeminiConnectionBadge: React.FC<{ isOnline: boolean; compact?: bool
 export const EmergencyAlertBanner: React.FC<{
   title: string;
   guidance: string;
+  action?: React.ReactNode;
   onDismiss?: () => void;
-}> = ({ title, guidance, onDismiss }) => (
+}> = ({ title, guidance, action, onDismiss }) => (
   <div
     role="alert"
     className="rounded-[20px] border border-[#CA0013]/40 bg-[#FCE6E8] p-4 sm:p-5 text-[#171E19] shadow-sm"
@@ -206,6 +207,7 @@ export const EmergencyAlertBanner: React.FC<{
         <div>
           <h3 className="text-base font-extrabold text-[#CA0013]">{title}</h3>
           <p className="mt-1 text-sm leading-relaxed text-[#171E19]">{guidance}</p>
+          {action ? <div className="mt-2.5">{action}</div> : null}
         </div>
       </div>
       {onDismiss ? (

@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Dumbbell,
   FileText,
+  MapPin,
   Pill,
   Scale,
   Stethoscope,
@@ -159,6 +160,16 @@ export const DashboardScreen: React.FC = () => {
         <EmergencyAlertBanner
           title={urgentVitalAlert.title}
           guidance={urgentVitalAlert.guidance}
+          action={
+            <button
+              type="button"
+              onClick={() => setRoute("care_locator")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#CA0013] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-[#A3000F]"
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              <span>Find Nearby Urgent Care & Hospitals</span>
+            </button>
+          }
           onDismiss={dismissUrgentVitalAlert}
         />
       ) : null}
@@ -257,7 +268,7 @@ export const DashboardScreen: React.FC = () => {
       </CharcoalHeroCard>
 
       {/* AI Feature Launchers */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SophisticatedNestedCard onClick={() => setRoute("assistant")} className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#171E19] text-white">
@@ -268,7 +279,20 @@ export const DashboardScreen: React.FC = () => {
               <div className="text-xs text-[#56645C]">Grounded in your verified history</div>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-[#56645C]" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#56645C]" />
+        </SophisticatedNestedCard>
+
+        <SophisticatedNestedCard onClick={() => setRoute("care_locator")} className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E6ECEA] text-[#171E19]">
+              <MapPin className="h-5 w-5 text-[#CA0013]" />
+            </div>
+            <div>
+              <div className="text-sm font-extrabold text-[#171E19]">Find Nearby Care</div>
+              <div className="text-xs text-[#56645C]">Clinics, medical centers & hospitals</div>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#56645C]" />
         </SophisticatedNestedCard>
 
         <SophisticatedNestedCard onClick={() => setRoute("workout_planner")} className="flex items-center justify-between gap-3">
@@ -283,7 +307,7 @@ export const DashboardScreen: React.FC = () => {
               </div>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-[#56645C]" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#56645C]" />
         </SophisticatedNestedCard>
 
         <SophisticatedNestedCard onClick={() => setRoute("diet_planner")} className="flex items-center justify-between gap-3">
@@ -298,7 +322,7 @@ export const DashboardScreen: React.FC = () => {
               </div>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 text-[#56645C]" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#56645C]" />
         </SophisticatedNestedCard>
       </div>
 

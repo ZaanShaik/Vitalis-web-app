@@ -209,6 +209,32 @@ export interface EmergencyAssessment {
   askLocationForEmergency: boolean;
 }
 
+export interface NearbyCareReviewSnippet {
+  title?: string;
+  googleMapsUri?: string;
+  relativePublishTimeDescription?: string;
+  authorName?: string;
+}
+
+export interface NearbyCarePlace {
+  placeId: string;
+  title: string;
+  uri: string;
+  text: string;
+  reviewSnippets: NearbyCareReviewSnippet[];
+}
+
+export interface NearbyCareSearchResult {
+  summaryText: string;
+  places: NearbyCarePlace[];
+  searchScopeLabel: string;
+}
+
 export type TopRoute = "home" | "vitals" | "reports" | "medications" | "assistant";
-export type SecondaryRoute = "workout_planner" | "diet_planner" | "consultation_brief" | "profile_data";
+export type SecondaryRoute =
+  | "care_locator"
+  | "workout_planner"
+  | "diet_planner"
+  | "consultation_brief"
+  | "profile_data";
 export type AppRoute = TopRoute | SecondaryRoute;

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type {
   AppRoute,
+  ChatMessage,
   ChatbotModelMode,
   ChatbotRole,
   DoseStatus,
@@ -143,6 +144,7 @@ interface VitalisContextValue {
   dismissAssistantEmergency: () => void;
   dismissAssistantError: () => void;
   sendAssistantQuestion: (rawInput: string) => Promise<void>;
+  appendVoiceTranscriptPair: (userText: string, assistantText: string) => void;
   clearChatHistory: () => void;
 
   // Planners & Brief
@@ -932,6 +934,47 @@ export const VitalisProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [selectedModelMode, selectedRole, streamState.status]
   );
 
+  const appendVoiceTranscriptPair = useCallback((userText: string, assistantText: string) => {
+    const cleanUser = MarkdownSanitizer.sanitizeToReadableText(userText).trim();
+    const cleanAssistant = MarkdownSanitizer.sanitizeToReadableText(assistantText).trim();
+    if (!cleanUser && !cleanAssistant) return;
+
+    const currentSnap = stateRef.current;
+    const emergency = cleanUser
+      ? EmergencySafetyGuard.evaluateUserText(cleanUser, currentSnap.profile?.countryRegion ?? "")
+      : null;
+    if (emergency) {
+      setAssistantEmergencyBanner(emergency);
+    }
+
+    const baseId = Date.now();
+    setState((prev) => {
+      const additions: ChatMessage[] = [];
+      if (cleanUser) {
+        additions.push({
+          id: baseId,
+          role: "USER",
+          content: cleanUser,
+          isUrgentFlagged: Boolean(emergency),
+          timestamp: baseId,
+        });
+      }
+      if (cleanAssistant) {
+        additions.push({
+          id: baseId + 1,
+          role: "ASSISTANT",
+          content: cleanAssistant,
+          isUrgentFlagged: Boolean(emergency),
+          timestamp: baseId + 1,
+        });
+      }
+      return {
+        ...prev,
+        chatMessages: [...prev.chatMessages, ...additions],
+      };
+    });
+  }, []);
+
   const clearChatHistory = useCallback(() => {
     setState((prev) => ({ ...prev, chatMessages: [] }));
     setAssistantEmergencyBanner(null);
@@ -1120,6 +1163,7 @@ export const VitalisProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dismissAssistantEmergency,
         dismissAssistantError,
         sendAssistantQuestion,
+        appendVoiceTranscriptPair,
         clearChatHistory,
         workoutUiState,
         dietUiState,

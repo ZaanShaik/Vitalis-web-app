@@ -11,11 +11,13 @@
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
+    "@types/ws": "^8.18.2",
     "express": "^4.21.2",
     "jspdf": "^2.5.2",
     "lucide-react": "^0.469.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
