@@ -44,6 +44,33 @@ export const CHATBOT_MODEL_META: Record<ChatbotModelMode, { label: string }> = {
   STANDARD_FLASH: { label: "Standard · Gemini 4" },
 };
 
+async function parseApiJson(res: Response, fallbackError: string): Promise<Record<string, unknown>> {
+  const rawText = await res.text();
+  let parsed: Record<string, unknown> | null = null;
+  if (rawText) {
+    try {
+      parsed = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!res.ok) {
+    if (parsed && typeof parsed.error === "string" && parsed.error.trim()) {
+      throw new Error(parsed.error);
+    }
+    if (res.status === 404) {
+      throw new Error(
+        "The backend AI API endpoint (/api/ai/*) was not found on this deployment. Ensure server API routes are deployed and GEMINI_API_KEY is configured."
+      );
+    }
+    throw new Error(rawText.trim().slice(0, 180) || fallbackError);
+  }
+  if (!parsed) {
+    throw new Error(fallbackError);
+  }
+  return parsed;
+}
+
 export const VitalisAiClient = {
   async extractMedicalReport(
     file: PendingReportFile,
@@ -70,10 +97,7 @@ export const VitalisAiClient = {
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to analyse report with Gemini AI.");
-    }
+    const data = await parseApiJson(res, "Failed to analyse report with Gemini AI.");
 
     const unreadableArr = Array.isArray(data.unreadableOrMissingNotes)
       ? (data.unreadableOrMissingNotes as string[])
@@ -254,10 +278,7 @@ export const VitalisAiClient = {
         customNotes: params.customNotes,
       }),
     });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to generate workout plan.");
-    }
+    const data = await parseApiJson(res, "Failed to generate workout plan.");
 
     return {
       planType: "WORKOUT",
@@ -302,10 +323,7 @@ export const VitalisAiClient = {
         exclusionsNotes: params.exclusionsNotes,
       }),
     });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to generate diet plan.");
-    }
+    const data = await parseApiJson(res, "Failed to generate diet plan.");
 
     return {
       planType: "DIET",
@@ -358,10 +376,7 @@ export const VitalisAiClient = {
       body: JSON.stringify(params),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to search nearby medical facilities.");
-    }
+    const data = await parseApiJson(res, "Failed to search nearby medical facilities.");
 
     const rawPlaces = Array.isArray(data.places) ? data.places : [];
     const places: NearbyCarePlace[] = rawPlaces.map((p: Record<string, unknown>) => ({
@@ -385,6 +400,53 @@ export const VitalisAiClient = {
       summaryText: MarkdownSanitizer.sanitizeToReadableText(String(data.summaryText || "")),
       places,
       searchScopeLabel: String(data.searchScopeLabel || ""),
+    };
+  },
+
+  async sendVoiceTurn(params: {
+    audioBase64?: string;
+    mimeType?: string;
+    textInput?: string;
+    role: ChatbotRole;
+    voiceName: string;
+    profile: UserProfile | null;
+    vitals: VitalMeasurement[];
+    biomarkers: LabBiomarker[];
+    medications: Medication[];
+    historyPairs?: Array<{ role: string; content: string }>;
+  }): Promise<{
+    userTranscript: string;
+    replyText: string;
+    audioBase64: string;
+    audioMimeType: string;
+  }> {
+    const verifiedContext = ClinicalEvaluator.buildVerifiedContextBlock({
+      profile: params.profile,
+      vitals: params.vitals,
+      biomarkers: params.biomarkers,
+      medications: params.medications,
+    });
+
+    const res = await fetch("/api/ai/voice-turn", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        audioBase64: params.audioBase64,
+        mimeType: params.mimeType,
+        textInput: params.textInput,
+        role: params.role,
+        voiceName: params.voiceName,
+        verifiedContext,
+        historyPairs: params.historyPairs ?? [],
+      }),
+    });
+
+    const data = await parseApiJson(res, "Failed to process voice conversation turn.");
+    return {
+      userTranscript: MarkdownSanitizer.sanitizeToReadableText(String(data.userTranscript || "")),
+      replyText: MarkdownSanitizer.sanitizeToReadableText(String(data.replyText || "")),
+      audioBase64: String(data.audioBase64 || ""),
+      audioMimeType: String(data.audioMimeType || "audio/wav"),
     };
   },
 };
